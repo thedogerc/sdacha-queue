@@ -7,8 +7,11 @@ Checks:
 2. every OpenSpec requirement references a reglament clause or an owner decision (D-NN);
 3. every error code from ErrorCode in the contract is mapped to a reglament clause or marked as
    technical (the table in the ErrorCode description);
-4. every error code mentioned in the specs exists in the contract, and vice versa — every
-   non-technical contract code is covered by at least one scenario.
+4. every error code mentioned in the specs or active change deltas exists in the contract, and
+   every non-technical contract code is covered by at least one such scenario;
+5. active OpenSpec change deltas follow the same reference rules as the current specs, and every
+   error code in the contract has an explicit row in design/state-map.md;
+6. D-NN references in specs, deltas, the PRD, the contract and the design documents exist.
 
 Run: python3 tools/check_refs.py  (standard library only)
 """
@@ -23,9 +26,11 @@ sys.path.insert(0, str(ROOT))
 from tools.reglament import active_text, points  # noqa: E402
 
 SPECS = sorted((ROOT / "openspec" / "specs").glob("*/spec.md"))
+DELTAS = sorted((ROOT / "openspec" / "changes").glob("*/specs/*/spec.md"))
 CONTRACT = ROOT / "api" / "openapi.yaml"
 PRD = ROOT / "docs" / "product" / "PRD.md"
 DECISIONS = ROOT / "docs" / "product" / "owner-decisions.md"
+DESIGN = [ROOT / "design" / "state-map.md", ROOT / "design" / "DESIGN.md"]
 
 
 
@@ -52,12 +57,15 @@ def main() -> int:
     errors: list[str] = []
 
     contract = CONTRACT.read_text(encoding="utf-8")
-    for path in [*SPECS, PRD, CONTRACT]:
-        for ref in sorted(cited(path.read_text(encoding="utf-8")) - valid):
+    for path in [*SPECS, *DELTAS, PRD, CONTRACT, *DESIGN]:
+        text = path.read_text(encoding="utf-8")
+        for ref in sorted(cited(text) - valid):
             errors.append(f"{path.relative_to(ROOT)}: §{ref} is not in {reg_id}")
+        for decision in sorted(set(re.findall(r"\bD-\d+\b", text)) - decisions):
+            errors.append(f"{path.relative_to(ROOT)}: references a missing {decision}")
 
     spec_codes: set[str] = set()
-    for spec in SPECS:
+    for spec in [*SPECS, *DELTAS]:
         text = spec.read_text(encoding="utf-8")
         spec_codes |= set(re.findall(r"`\d{3} ([A-Z_]+)`", text))
         for block in re.split(r"^### Requirement: ", text, flags=re.M)[1:]:
@@ -65,7 +73,10 @@ def main() -> int:
             head = body.split("#### Scenario")[0]
             refs = re.findall(r"D-\d+", head)
             if not cited(head) and not refs:
-                errors.append(f"{spec.relative_to(ROOT)}: requirement «{title}» has no reglament reference")
+                errors.append(
+                    f"{spec.relative_to(ROOT)}: requirement «{title}» "
+                    "has no reglament or owner-decision reference"
+                )
             for d in refs:
                 if d not in decisions:
                     errors.append(f"{spec.relative_to(ROOT)}: «{title}» references a missing {d}")
@@ -83,11 +94,15 @@ def main() -> int:
         errors.append(f"openspec: code {code} is in a scenario but not in the contract")
     for code in sorted(set(codes) - technical - spec_codes):
         errors.append(f"api/openapi.yaml: code {code} is not covered by any OpenSpec scenario")
+    state_map = (ROOT / "design" / "state-map.md").read_text(encoding="utf-8")
+    for code in codes:
+        if f"`{code}`" not in state_map:
+            errors.append(f"design/state-map.md: contract error code {code} has no explicit row")
 
     for e in errors:
         print("ERROR:", e)
-    print(f"{reg_id}: clauses {len(valid)}; specs {len(SPECS)}; error codes {len(codes)}; "
-          f"trace errors {len(errors)}")
+    print(f"{reg_id}: clauses {len(valid)}; specs {len(SPECS)}; active deltas {len(DELTAS)}; "
+          f"error codes {len(codes)}; trace errors {len(errors)}")
     return 1 if errors else 0
 
 

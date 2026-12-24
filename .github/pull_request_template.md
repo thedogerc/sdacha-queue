@@ -14,6 +14,8 @@
 
 ## How it was verified
 
+- [ ] For a new visible status, reason or control: every API discriminator/enum has a distinct row in `design/state-map.md`, a component branch and a test for each cause and for reopening; existing causes were not relabelled
+- [ ] Unanswered owner questions are listed as open, not silently decided; any new blocking factor is covered for GET/POST, permissions, reason persistence and races
 - [ ] `python3 tools/check_refs.py`
 - [ ] `npx -y @fission-ai/openspec@2.2.0 validate --all --strict`
 - [ ] `npx -y @redocly/cli@2.85.0 lint api/openapi.yaml`

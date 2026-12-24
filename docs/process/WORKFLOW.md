@@ -24,10 +24,20 @@ on its own.
 2. **Specification.** The developer with an agent writes `openspec/changes/<id>/` — proposal, tasks
    and a spec delta. Machine: `openspec validate --strict`, `check_refs`. The reviewer approves it
    in the PR.
+
+   **Stop before the delta when the norm is silent.** If the reglament and owner decisions do not
+   answer a product question, the change stays a discovery proposal (`skip_specs: true`): record
+   the questions, impact and options, not SHALL requirements or plausible defaults. Only the owner
+   adds a D-NN or amends the reglament. Then write the delta and scenarios. A `closed`/inactive
+   window, `bookable = false`, a user role and a two-hour threshold are different facts: name the
+   new observable state explicitly instead of reusing an existing one.
 3. **Design.** `design/screens/<screen>.html`, `design/state-map.md` («API field → component variant
    → text») and `design/DESIGN.md` — the developer with a design agent. Machine: `design` with
    `python3 design/check_contrast.py`; mockups and the audit — `npm run shoot` by hand. The reviewer
    approves it.
+   Every new visible status, refusal or reason needs its own row/variant/test, including the
+   reopened state. If `Slot.bookable = false` (or another aggregate flag) hides several causes, do
+   not render them all as the two-hour `closed` state: request an explicit discriminator first.
 4. **Contract.** `api/openapi.yaml` and the bumped `info.version` — the developer with an agent.
    Machine: `redocly lint`, `pr_checks` (the contract only together with an OpenSpec change),
    `oasdiff breaking`. The reviewer approves it.
@@ -47,7 +57,8 @@ on its own.
 ## Rules for AI steps
 
 1. **Context follows the task, not the whole repository.** `tools/ai/context.py` assembles the
-   diff, `AGENTS.md`, the affected specs and only the quoted reglament clauses for a review.
+   diff, `AGENTS.md`, affected current specs and active delta specs, the design state map for
+   user-visible changes, and only the quoted reglament clauses **and owner decisions** for a review.
 2. **The answer is data that must match a schema.** `tools/ai/llm_step.py` validates the answer
    against `tools/ai/schemas/*.json`. An invalid answer is rejected and not published. A review
    point without a verbatim quote is dropped.
@@ -72,8 +83,9 @@ on its own.
 ## What blocks a merge
 
 Deterministic checks only: `design` (token contrast), `backend`, `frontend`, `docs-drift` (the
-deterministic part), the `checks` job in `ai-review`. The AI comment does not block: if it is right,
-the reviewer asks for a fix; if it is wrong, the reviewer says so in the thread.
+deterministic part), the `checks` job in `ai-review` (trace refs including active deltas, OpenSpec
+strict validation, Redocly lint, contract version/generation rules). The AI comment does not block:
+if it is right, the reviewer asks for a fix; if it is wrong, the reviewer says so in the thread.
 
 ## A developer's personal workflow
 

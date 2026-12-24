@@ -108,6 +108,27 @@ def test_context__reg_points_include_conditions_until_next_clause_or_section():
     assert "## §2." not in points["1.2"]
 
 
+def test_context__pending_delta_spec_is_an_affected_spec():
+    name = "openspec/changes/pause-window-enrollment/specs/windows/spec.md"
+    specs, deltas = ai_context.affected_specs([name])
+    assert specs == {"windows"}
+    assert deltas == [name]
+
+
+def test_context__owner_decisions_are_quoted_verbatim_by_id():
+    text = (
+        "- **D-01. First title.** First line.\n  Continued rationale.\n"
+        "- **D-02. Second title?** Second body.\n"
+    )
+    points = ai_context.decision_points(text)
+    assert points["D-01"] == "- **D-01. First title.** First line.\n  Continued rationale."
+    assert points["D-02"] == "- **D-02. Second title?** Second body."
+    assert ai_context.cited_decisions("§3.4 and D-02; D-01") == ["D-01", "D-02"]
+    excerpt = ai_context.decision_excerpt(["D-02"])
+    assert "D-02. How many no-shows before self-booking is closed?" in excerpt
+    assert "D-01. When do self-booking and self-cancellation close?" not in excerpt
+
+
 def test_render_review__findings_are_sequential_blocks_not_a_table():
     rendered = llm_step.render_review(
         {
@@ -173,6 +194,22 @@ def test_mcp__ping_and_resource_list():
     listed = server.handle({"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
     uris = {r["uri"] for r in listed["result"]["resources"]}
     assert {"contract://openapi", "reglament://REG-QUEUE-2", "skill://rule-change"} <= uris
+
+
+def test_mcp__task_context_keeps_owner_decisions():
+    server = _mcp_server()
+    answer = server.handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "task_context", "arguments": {"issue_text": "Cancellation follows D-20."}},
+        }
+    )
+    text = answer["result"]["content"][0]["text"]
+    assert answer["result"]["isError"] is False
+    assert "D-20. Can an assistant cancel a booking after marking a no-show?" in text
+    assert "REG-QUEUE-2" not in text
 
 
 def test_mcp__draft_reglament_and_foreign_protocol_version_are_rejected():

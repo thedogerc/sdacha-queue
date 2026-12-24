@@ -124,8 +124,8 @@ TOOLS = [
     },
     {
         "name": "task_context",
-        "description": "The reglament clauses an issue text references: quoted ones only, "
-                       "not the whole reglament.",
+        "description": "The reglament clauses and owner decisions an issue text references: "
+                       "quoted ones only, not the whole documents.",
         "inputSchema": {
             "type": "object",
             "properties": {"issue_text": {"type": "string", "description": "The whole issue text"}},
@@ -158,9 +158,15 @@ def call_tool(name: str, args: dict) -> str:
 
         text = str(args.get("issue_text", ""))
         points = ai_context.cited_points(text)
-        if not points:
-            return "The text has no §N.M or D-NN references: name a reglament clause."
-        return ai_context.reg_excerpt(points)
+        decisions = ai_context.cited_decisions(text)
+        if not points and not decisions:
+            return "The text has no §N.M or D-NN references: name a reglament clause or an owner decision."
+        parts = []
+        if points:
+            parts.append(ai_context.reg_excerpt(points))
+        if decisions:
+            parts.append(ai_context.decision_excerpt(decisions))
+        return "\n".join(p for p in parts if p)
 
     if name == "check_refs":
         proc = subprocess.run([sys.executable, str(ROOT / "tools" / "check_refs.py")],
