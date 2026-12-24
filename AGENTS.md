@@ -46,9 +46,13 @@ Run the app:
    `docs/product/owner-decisions.md`.
 3. API shape — `api/openapi.yaml`, the single source for both backend and frontend. Error codes are
    the `ErrorCode` schema.
+4. User-visible state — `design/state-map.md`, the bridge from an explicit API field or discriminator
+   to component variant, text and action. `bookable = false`, `status != cancelled` or a generic
+   “closed” branch is a capability, not an identity: different visible causes need separate rows.
 
-Changing behaviour: spec change first, then the contract, then the code. If sources disagree, do not
-pick one yourself — stop and describe the discrepancy in the issue or PR.
+Changing behaviour: spec change first, then the design state map, then the contract, then the code.
+If the norm is absent or sources disagree, do not pick one yourself — stop, record the open question
+for the owner in the change proposal or PR, and do not encode a guessed answer in a spec, code or test.
 
 ## Rules
 
@@ -57,6 +61,10 @@ pick one yourself — stop and describe the discrepancy in the issue or PR.
   regenerate them.
 - A task that changes a booking, cancellation or attendance rule: read `.skills/rule-change/SKILL.md`
   first.
+- A new user-visible status or reason (including a control that opens/closes booking): give it an
+  explicit API discriminator and its own `design/state-map.md` row before the contract and code;
+  keep independent dimensions (for example lifecycle and enrollment availability) separate, and do
+  not relabel existing cancellation, taken, no-show or two-hour states.
 - Only the server owns time: UTC, no rounding. The UI does not compute bookability or cancellability
   — it reads `Slot.bookable` and `Booking.cancellable` from the response.
 - Everything in the repository is in English: code, identifiers, docs, UI copy, `message`

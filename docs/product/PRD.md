@@ -130,3 +130,9 @@ authorisation (D-12), multiple courses, delayed opening of booking.
    D-21: the threshold does not apply, but nobody books a slot that has started (`TOO_LATE`).
 5. ~~Does an active booking whose slot has already started block a new booking for the assignment?~~
    Closed by decision D-19: it does not.
+6. **Window enrollment pause (new request, not yet in MVP).** What happens to existing bookings,
+   teacher bookings, authority, transitions, reason visibility/history, state precedence and
+   concurrency? These are unanswered owner questions Q1–Q6 in
+   [`openspec/changes/pause-window-enrollment/proposal.md`](../../openspec/changes/pause-window-enrollment/proposal.md).
+   Until they are answered and the reglament basis exists, this is a discovery proposal, not a
+   specification. The non-goals are bulk closure, notifications, approvals and rescheduling.

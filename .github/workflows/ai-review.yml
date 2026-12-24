@@ -27,7 +27,21 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          { echo '### check_refs'; echo '```'; python3 tools/check_refs.py 2>&1; echo '```'; } | tee refs.md
+          { echo '### check_refs'; echo '```'; python3 tools/check_refs.py 2>&1; status=$?; echo '```'; exit $status; } | tee refs.md
+
+      - name: Validate OpenSpec changes and specs
+        id: openspec
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          { echo '### openspec validate'; echo '```'; npx -y @fission-ai/openspec@2.2.0 validate --all --strict 2>&1; status=$?; echo '```'; exit $status; } | tee openspec.md
+
+      - name: Lint the API contract
+        id: redocly
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          { echo '### redocly lint'; echo '```'; npx -y @redocly/cli@2.85.0 lint api/openapi.yaml 2>&1; status=$?; echo '```'; exit $status; } | tee redocly.md
 
       - name: Breaking contract changes (oasdiff)
         run: |
@@ -46,7 +60,7 @@ jobs:
 
       - name: Report to the summary
         if: always()
-        run: cat pr_checks.md refs.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: cat pr_checks.md refs.md openspec.md redocly.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -55,10 +69,12 @@ jobs:
           path: |
             pr_checks.md
             refs.md
+            openspec.md
+            redocly.md
             breaking.txt
 
       - name: Red deterministic checks fail the job
-        if: steps.pr.outcome == 'failure' || steps.refs.outcome == 'failure'
+        if: steps.pr.outcome == 'failure' || steps.refs.outcome == 'failure' || steps.openspec.outcome == 'failure' || steps.redocly.outcome == 'failure'
         run: |
           echo "::error::Deterministic PR checks failed — see the summary"
           exit 1
@@ -78,7 +94,7 @@ jobs:
 
       - name: Context — only what the review needs
         run: |
-          cat pr_checks.md refs.md > checks.md
+          cat pr_checks.md refs.md openspec.md redocly.md > checks.md
           python3 tools/ai/context.py review --base "origin/${{ github.base_ref }}" --head HEAD \
             --checks checks.md > context.md
           wc -c context.md

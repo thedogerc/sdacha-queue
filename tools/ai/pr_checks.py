@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Deterministic PR checks — before any AI step, with no model.
 
-1. api/openapi.yaml changed → the same PR must have openspec/changes/<id>/
-   (or the archive openspec/changes/archive/…). The order «spec → contract → code», AGENTS.md.
+1. api/openapi.yaml changed → the same PR must change an active (not archived) delta spec
+   openspec/changes/<id>/specs/<capability>/spec.md. Tasks, .gitkeep and archived changes do not
+   satisfy the order «spec → contract → code» (AGENTS.md).
 2. The contract version (info.version) is bumped if the contract changed.
 3. Generated code is not edited without a contract change.
 4. An oasdiff report on breaking changes (a ready file is passed via --breaking).
@@ -40,13 +41,20 @@ def main() -> int:
 
     files = git("diff", "--name-only", f"{a.base}...{a.head}").split()
     contract = "api/openapi.yaml" in files
-    spec_change = any(f.startswith("openspec/changes/") for f in files)
+    spec_change = any(
+        f.startswith("openspec/changes/")
+        and not f.startswith("openspec/changes/archive/")
+        and f.endswith("/spec.md")
+        and "/specs/" in f
+        for f in files
+    )
     generated = [f for f in files if f.startswith(GENERATED)]
     errors, warnings, ok = [], [], []
 
     if contract and not spec_change:
-        errors.append("`api/openapi.yaml` changed, but the PR has no `openspec/changes/<id>/`. "
-                      "The AGENTS.md order: a spec change first, then the contract.")
+        errors.append("`api/openapi.yaml` changed, but no active change has a delta spec "
+                      "`openspec/changes/<id>/specs/<capability>/spec.md`. Tasks and archived changes do not "
+                      "count. The AGENTS.md order: a spec change first, then the contract.")
     elif contract:
         ok.append("The contract changed together with an OpenSpec change.")
     if contract:
@@ -56,7 +64,8 @@ def main() -> int:
         else:
             ok.append(f"Contract version: `{old}` → `{new}`.")
     if generated and not contract:
-        errors.append("Generated code changed without a contract change: " + ", ".join(f"`{g}`" for g in generated)
+        errors.append("Generated code changed without a contract change: "
+                      + ", ".join(f"`{g}`" for g in generated)
                       + ". Generated files are never edited by hand (AGENTS.md).")
 
     breaking = ""
@@ -76,7 +85,8 @@ def main() -> int:
     if not (errors or warnings or ok):
         lines.append("- ✅ The contract and generated code are untouched.")
     if breaking and contract:
-        lines += ["", "<details><summary>oasdiff breaking</summary>", "", "```", breaking[:6000], "```", "</details>"]
+        lines += ["", "<details><summary>oasdiff breaking</summary>", "", "```",
+                  breaking[:6000], "```", "</details>"]
     Path(a.out).write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     return 1 if errors else 0
